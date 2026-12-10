@@ -25,12 +25,39 @@ jobs:
             exit 1
           fi
 
+      - name: Check whether this version is already on crates.io
+        id: crate
+        run: |
+          version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+          if curl -fsS -A "clash-royale-api-rust-release" \
+              "https://crates.io/api/v1/crates/clash-royale-api-rust/${version}" >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "v${version} is already published; skipping cargo publish."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish
-        run: cargo publish
+        if: steps.crate.outputs.exists == 'false'
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          set -o pipefail
+          if cargo publish 2>&1 | tee publish.log; then
+            exit 0
+          fi
+          if grep -Eqi "already uploaded|already exists" publish.log; then
+            echo "Version already on crates.io; continuing."
+          else
+            exit 1
+          fi
 
       - name: Create GitHub release
-        run: gh release create "$GITHUB_REF_NAME" --generate-notes --title "$GITHUB_REF_NAME"
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "release $GITHUB_REF_NAME already exists"
+          else
+            gh release create "$GITHUB_REF_NAME" --generate-notes --title "$GITHUB_REF_NAME"
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
