@@ -1,0 +1,47 @@
+[package]
+name = "clash-royale-api-rust"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "An unofficial async Rust client for the official Clash Royale API, designed for humans and AI agents."
+license = "MIT"
+repository = "https://github.com/AndreVarandas/clash-royale-api-rust"
+documentation = "https://docs.rs/clash-royale-api-rust"
+readme = "README.md"
+keywords = ["clash-royale", "supercell", "api", "client", "ai"]
+categories = ["api-bindings", "asynchronous"]
+exclude = [".github/"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lib]
+name = "clash_royale_api"
+path = "src/lib.rs"
+
+[features]
+default = ["rustls-tls"]
+rustls-tls = ["reqwest/rustls-tls"]
+native-tls = ["reqwest/native-tls"]
+tracing = ["dep:tracing"]
+cli = ["dep:clap", "tokio/rt-multi-thread", "tokio/macros"]
+
+[[bin]]
+name = "clash-royale"
+path = "src/bin/clash-royale.rs"
+required-features = ["cli"]
+
+[dependencies]
+clap = { version = "4", features = ["derive"], optional = true }
+httpdate = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["time"] }
+tracing = { version = "0.1", optional = true }
+
+[dev-dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["macros", "net", "process", "rt-multi-thread"] }
+wiremock = "0.6"

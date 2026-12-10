@@ -1,0 +1,200 @@
+# Clash Royale API (Rust)
+
+> Unofficial, async-first Rust client for the official Clash Royale API.
+> Package `clash-royale-api-rust`; import `clash_royale_api`.
+> Docs: https://docs.rs/clash-royale-api-rust — not affiliated with Supercell.
+> MSRV 1.88, MIT, all models `Serialize + Deserialize`, unknown fields kept.
+> Agent recipes: AGENTS.md. Human guide: README.md. Web example: examples/axum.rs.
+
+## Install
+
+```toml
+[dependencies]
+clash-royale-api-rust = "0.1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+```
+
+## Authenticate
+
+```bash
+export CLASH_ROYALE_API_TOKEN="your-token"   # or CLASH_ROYALE_TOKEN_API
+```
+
+```rust
+let api = clash_royale_api::Client::from_env()?;
+// or: Client::new("token")?
+// or: Client::builder().token("token").base_url("https://proxy.royaleapi.dev/v1").build()?
+```
+
+Tokens are IP-bound. Whitelist the machine or use the RoyaleAPI proxy.
+Token is redacted from `Debug`; never print the environment variable.
+The base URL must use HTTPS; plain HTTP is accepted only for loopback tests.
+
+## 20-second example
+
+```rust
+use clash_royale_api::{Client, Paging};
+
+#[tokio::main]
+async fn main() -> clash_royale_api::Result<()> {
+    let api = Client::from_env()?;
+
+    let cards = api.cards().all().await?;              // every card
+    let player = api.players().get("#2PP").await?;     // tags auto-normalized
+    let clan = api.clans().get("2PP").await?;          // returns Clan
+
+    let page = api.clans().members("2PP", Paging::new().limit(50)).await?;
+    let all_members = page.all().await?;               // every remaining page
+
+    println!("{} cards, {} members", cards.len_all(), all_members.len());
+    let _ = (player, clan);
+    Ok(())
+}
+```
+
+## Discover operations
+
+```rust
+for endpoint in clash_royale_api::catalog::endpoints() {
+    println!("{}.{} -> {}", endpoint.resource, endpoint.method, endpoint.returns);
+    println!("  {}", endpoint.usage);                  // ready-to-adapt call
+}
+let endpoint = clash_royale_api::catalog::find("cards", "all").unwrap();
+```
+
+The CLI exposes the same catalog without a token:
+
+```bash
+clash-royale catalog --json
+```
+
+## Endpoint map
+
+`tag` = player/clan/tournament tag (`2PP`, `#2PP`, `%232PP` all accepted).
+`id` = location/leaderboard id (integer). `Paging::new()` = API defaults.
+
+```
+clans().get(tag)                                      -> Clan
+clans().search(ClanSearch)                            -> Page<Clan>
+clans().members(tag, paging)                          -> Page<ClanMember>
+clans().war_log(tag, paging)                          -> Page<ClanWarLogEntry>
+clans().current_war(tag)                              -> CurrentClanWar
+clans().river_race_log(tag, paging)                   -> Page<RiverRaceLogEntry>
+clans().current_river_race(tag)                       -> CurrentRiverRace
+
+players().get(tag)                                    -> Player
+players().upcoming_chests(tag)                        -> UpcomingChests
+players().battle_log(tag)                             -> Vec<Battle>
+
+cards().all()                                         -> CardList
+
+events().list()                                       -> Vec<TrailEvent>
+
+tournaments().search(TournamentSearch)                -> Page<TournamentHeader>
+tournaments().get(tag)                                -> Tournament
+
+global_tournaments().list()                           -> Vec<LadderTournament>
+
+locations().list(paging)                              -> Page<Location>
+locations().get(id)                                   -> Location
+locations().clan_rankings(id, paging)                 -> Page<ClanRanking>
+locations().player_rankings(id, paging)               -> Page<PlayerRanking>       # deprecated upstream
+locations().clan_war_rankings(id, paging)             -> Page<ClanRanking>
+locations().path_of_legend_players(id, paging)        -> Page<PlayerPathOfLegendRanking>
+locations().path_of_legend_season_rankings(season, p) -> Page<PlayerPathOfLegendRanking>
+locations().league_seasons()                          -> Vec<LeagueSeason>
+locations().league_seasons_v2()                       -> Vec<LeagueSeason>
+locations().league_season(season)                     -> LeagueSeason
+locations().league_season_rankings(season, paging)    -> Page<PlayerRanking>
+locations().global_tournament_rankings(tag, paging)   -> Page<LadderTournamentRanking>
+
+leaderboards().list()                                 -> Vec<Leaderboard>
+leaderboards().get(id, paging)                        -> Page<LeaderboardEntry>
+leaderboards().league(id, league_id, paging)          -> Page<LeaderboardEntry>
+
+raw().get(path)                                       -> serde_json::Value
+raw().get_with(path, &[(key, value)])                 -> serde_json::Value
+```
+
+`cards().all()` returns `CardList`; use `iter_all()` / `len_all()` to include
+support cards. `raw()` is GET-only and rejects absolute URLs and traversal.
+The restricted `POST /players/{tag}/verifytoken` is not wrapped.
+
+Search builders:
+
+```rust
+ClanSearch::new().name("Royale").min_members(10).min_score(4000).limit(25);
+TournamentSearch::new().name("Royale").limit(10);
+```
+
+## Pagination
+
+- `Page<T>`: `items`, `cursors`, `raw`, `len()`, `is_empty()`, `has_more()`,
+  `next_page()`, `all()`, `into_items()`; also `Deref<Target=[T]>` and `IntoIterator`.
+- `page.all().await?` collects all remaining pages and stops if the API repeats
+  a cursor.
+- `Paging::new().limit(n).after(cursor).before(cursor)`.
+- `Page::raw` keeps the untouched response body.
+
+## Errors
+
+```rust
+use clash_royale_api::{ApiErrorKind, Error};
+
+match api.players().get("bad tag!").await {
+    Err(Error::InvalidTag { tag, hint }) => { /* no request was made */ }
+    Err(error) if error.is_not_found() => { /* 404 or 410 */ }
+    Err(error) if error.is_authentication() => { /* 403: token or IP */ }
+    Err(error) if error.is_rate_limited() => { /* 429, already retried */ }
+    Err(error) => eprintln!("{} {:?}", error, error.kind()),
+    Ok(_) => {}
+}
+```
+
+- `Error`: `MissingToken`, `InvalidTag`, `Api(ApiError)`, `Http`, `Decode`, `Config`.
+- `error.status()`, `error.kind()`, `error.api()`, `error.is_maintenance()`.
+- `ApiError` exposes `kind`, `status`, `reason`, `body`, `message`, `is_retryable()`.
+- `429` and `5xx` retry automatically with exponential backoff and capped
+  `Retry-After`; do not add another retry loop.
+- `403` = bad token **or** IP not whitelisted; surface the message.
+- `410` = endpoint removed by Supercell.
+
+## CLI (`cli` feature)
+
+```bash
+cargo install clash-royale-api-rust --features cli
+clash-royale catalog --json
+clash-royale doctor
+clash-royale cards --json
+clash-royale player '#2PP' --json
+clash-royale members '2PP' --all --jsonl
+clash-royale search-clans 'Royale' --json
+clash-royale raw /players/%232PP --json
+```
+
+- `--json` pretty JSON, `--jsonl` one object per line, `--table` forced table.
+- No flag: table on a TTY, JSON when piped.
+- Errors on stderr as `{"error":{"kind","status","reason","message","body"}}`.
+- Exit codes: `0` ok, `2` usage/tag/token/config, `3` API, `4` network/decode.
+- Token only from `CLASH_ROYALE_API_TOKEN`; never from an argument.
+
+## Rules for AI agents
+
+1. `.await` every call and propagate `Result` with `?`.
+2. Pass raw tags; do not hand-encode `#` or `%23`.
+3. Use `Paging::new()` for defaults; use `next_page()` or `all()` for more.
+4. Fields are `Option`; do not unwrap blindly.
+5. Unknown fields live in `model.extra`; preserve them instead of dropping data.
+6. Prefer typed methods over `raw()`.
+7. Never print/log the token or the `Authorization` header.
+8. For a web service: build one `Client`, clone it into state, cache responses,
+   and do not expose the token to the browser. See `examples/axum.rs`.
+9. For non-Rust agents: use the CLI with `--json`/`--jsonl`, not table scraping.
+10. `raw()` is GET-only and rejects absolute URLs, queries, fragments and
+    traversal. Do not bypass it for untrusted input.
+
+## Links
+
+- API portal: https://developer.clashroyale.com
+- Repository: https://github.com/AndreVarandas/clash-royale-api-rust
+- Human docs: `README.md` — agent recipes: `AGENTS.md` — security: `SECURITY.md`

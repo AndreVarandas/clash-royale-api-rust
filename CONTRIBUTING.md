@@ -1,0 +1,53 @@
+# Contributing
+
+Thanks for improving the crate. Keep changes small, documented and covered by a
+test.
+
+## Before you start
+
+- Rust 1.88 or newer (the MSRV is checked in CI).
+- No API token is needed: tests use `wiremock` and a fake token.
+- Read [`AGENTS.md`](AGENTS.md) if you are an AI agent; the endpoint map is in
+  [`llms.txt`](llms.txt).
+
+## Local checks
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features
+cargo check --no-default-features
+RUSTDOCFLAGS="-D warnings" cargo doc --all-features --no-deps
+```
+
+Run the CLI against a mock server or the real API only with your own token:
+
+```bash
+cargo run --features cli --bin clash-royale -- catalog --json
+cargo run --features cli --bin clash-royale -- doctor
+```
+
+## What a good change looks like
+
+- Public items have rustdoc, including `# Errors` where the function returns a
+  `Result`.
+- A new endpoint gets a resource method, a model, a `catalog::Endpoint` entry,
+  and a test in `tests/client.rs`.
+- A behaviour change gets a test that fails before the change.
+- Error messages stay actionable and never include the token.
+- No new dependency unless the capability is worth the supply-chain cost.
+- No `unsafe` code; the crate forbids it.
+
+## Commits and pull requests
+
+- One logical change per commit; a short imperative subject line.
+- Describe the user-visible effect and the tests you ran.
+- For a security fix, follow [`SECURITY.md`](SECURITY.md) instead of opening a
+  public pull request with exploit details.
+
+## Release checklist
+
+1. Update `CHANGELOG.md` and the version in `Cargo.toml`.
+2. Run the full local checks above.
+3. `cargo package --list` and `cargo publish --dry-run`.
+4. Tag `vX.Y.Z` and publish; docs.rs builds with all features.
