@@ -20,6 +20,7 @@
 use std::ops::Deref;
 
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::Result;
@@ -73,7 +74,7 @@ impl Paging {
 }
 
 /// The cursors returned by the API with a page.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Cursors {
     /// Cursor for the next page, when one exists.
     pub after: Option<String>,
@@ -224,6 +225,33 @@ impl<T> From<Page<T>> for Vec<T> {
     }
 }
 
+/// Serializes as the original API response body.
+///
+/// This preserves the API's exact shape (including `paging` and any fields this
+/// crate does not model), so a web handler can return a page directly:
+///
+/// ```no_run
+/// # async fn handler() -> Result<axum::Json<clash_royale_api::Page<clash_royale_api::ClanMember>>, Box<dyn std::error::Error>> {
+/// # let api = clash_royale_api::Client::from_env()?;
+/// let page = api
+///     .clans()
+///     .members("2PP", clash_royale_api::Paging::new())
+///     .await?;
+/// Ok(axum::Json(page))
+/// # }
+/// ```
+///
+/// If you mutate the public `items` field, serialize `items` yourself; this
+/// implementation always reflects `raw`.
+impl<T> Serialize for Page<T> {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        self.raw.serialize(serializer)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct NextPage {
     transport: SharedTransport,
@@ -328,5 +356,17 @@ mod tests {
         assert_eq!(paging.limit, Some(5));
         assert_eq!(paging.after.as_deref(), Some("a"));
         assert_eq!(paging.before.as_deref(), Some("b"));
+    }
+
+    #[test]
+    fn page_serializes_as_the_original_response() {
+        let raw = json!({
+            "items": [1, 2],
+            "paging": { "cursors": { "after": "next" } },
+            "futureField": "kept"
+        });
+        let page: Page<u32> = Page::new(vec![1, 2], None, raw.clone(), None);
+
+        assert_eq!(serde_json::to_value(&page).unwrap(), raw);
     }
 }

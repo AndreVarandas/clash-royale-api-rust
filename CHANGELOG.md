@@ -16,6 +16,8 @@ All notable changes to this project are documented here. The format follows
   `Deserialize`, with unknown fields preserved in `extra`.
 - `Tag` normalization (`2PP`, `#2PP`, `%232PP`, lowercase, whitespace).
 - `Paging` and `Page<T>` with `next_page()`, `all()` and cursor access.
+  `Page<T>` serializes as the original API response, so `Json(page)` works in
+  web handlers.
 - Structured errors with `kind`, `status`, `reason`, `body` and actionable hints.
 - Automatic retries for `429` and `5xx`, honouring `Retry-After` with a cap.
 - Machine-readable [`catalog`] of every operation, plus `llms.txt` and

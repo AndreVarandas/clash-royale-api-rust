@@ -130,7 +130,8 @@ TournamentSearch::new().name("Royale").limit(10);
 ## Pagination
 
 - `Page<T>`: `items`, `cursors`, `raw`, `len()`, `is_empty()`, `has_more()`,
-  `next_page()`, `all()`, `into_items()`; also `Deref<Target=[T]>` and `IntoIterator`.
+  `next_page()`, `all()`, `into_items()`; also `Deref<Target=[T]>`,
+  `IntoIterator` and `Serialize` (as the original API response).
 - `page.all().await?` collects all remaining pages and stops if the API repeats
   a cursor.
 - `Paging::new().limit(n).after(cursor).before(cursor)`.

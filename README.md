@@ -241,6 +241,10 @@ async fn main() -> clash_royale_api::Result<()> {
 }
 ```
 
+`Page<T>` also implements `Serialize` as the original API response, so an axum
+handler can return `Json(page)` directly. If you mutate the public `items`
+field, serialize `items` yourself.
+
 ## Errors
 
 ```rust

@@ -89,7 +89,9 @@ let api = Client::builder()
 ## Pagination checklist
 
 - `Page<T>`: `items`, `cursors`, `raw`, `len()`, `is_empty()`, `has_more()`,
-  `next_page()`, `all()`, `into_items()`; also `Deref<[T]>` and `IntoIterator`.
+  `next_page()`, `all()` and `into_items()`. It also implements
+  `Deref<Target=[T]>`, `IntoIterator` and `Serialize` (as the original response,
+  so `Json(page)` works in axum).
 - `page.all().await?` collects all remaining pages and stops on a repeated cursor.
 - `Paging::new().limit(n).after(cursor).before(cursor)`.
 - Search structs (`ClanSearch`, `TournamentSearch`) expose `.limit()`, `.after()`,
