@@ -50,4 +50,6 @@ cargo run --features cli --bin clash-royale -- doctor
 1. Update `CHANGELOG.md` and the version in `Cargo.toml`.
 2. Run the full local checks above.
 3. `cargo package --list` and `cargo publish --dry-run`.
-4. Tag `vX.Y.Z` and publish; docs.rs builds with all features.
+4. Add the crates.io token as the `CARGO_REGISTRY_TOKEN` repository secret.
+5. Tag `vX.Y.Z` and push the tag; the `Release` workflow publishes to crates.io
+   and creates the GitHub release. docs.rs builds with all features.
