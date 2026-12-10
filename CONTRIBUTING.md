@@ -42,6 +42,15 @@ cargo run --example live_check -- --json
 The token is never printed. Retired endpoints and resource-specific `404`s are
 reported as `expected`; anything else fails and makes the command exit non-zero.
 
+If the token is IP-bound to another network, run through the RoyaleAPI proxy:
+
+```bash
+export CLASH_ROYALE_API_BASE_URL="https://proxy.royaleapi.dev/v1"
+cargo run --example live_check
+```
+
+`--base-url URL` overrides the environment variable.
+
 ## What a good change looks like
 
 - Public items have rustdoc, including `# Errors` where the function returns a

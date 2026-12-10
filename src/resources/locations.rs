@@ -160,6 +160,10 @@ impl Locations {
 
     /// Top player rankings for a league season.
     ///
+    /// Recent seasons may answer `404 Not Found`; historical seasons still
+    /// return data. Prefer [`Self::path_of_legend_season_rankings`] for current
+    /// competitive rankings.
+    ///
     /// # Errors
     ///
     /// Returns an error when the request or decoding fails.

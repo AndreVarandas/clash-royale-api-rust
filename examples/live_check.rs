@@ -10,9 +10,18 @@
 //! cargo run --example live_check -- --json
 //! ```
 //!
-//! The token is read from the environment and never printed. Exit code is `0`
-//! when every reachable check passed, `1` when something failed, and `2` when
-//! the client could not be configured.
+//! If the token is bound to another IP, send the requests through the RoyaleAPI
+//! proxy:
+//!
+//! ```bash
+//! export CLASH_ROYALE_API_BASE_URL="https://proxy.royaleapi.dev/v1"
+//! cargo run --example live_check
+//! ```
+//!
+//! `--base-url URL` overrides the environment variable. The token is read from
+//! the environment and never printed. Exit code is `0` when every reachable
+//! check passed, `1` when something failed, and `2` when the client could not be
+//! configured.
 
 use std::future::Future;
 use std::process::ExitCode;
@@ -59,8 +68,28 @@ enum Missing {
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    let json_output = std::env::args().any(|argument| argument == "--json");
-    let api = match Client::from_env() {
+    let mut json_output = false;
+    let mut base_url = std::env::var("CLASH_ROYALE_API_BASE_URL")
+        .ok()
+        .filter(|url| !url.trim().is_empty());
+    let mut arguments = std::env::args().skip(1);
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--json" => json_output = true,
+            "--base-url" => base_url = arguments.next(),
+            other => {
+                if let Some(value) = other.strip_prefix("--base-url=") {
+                    base_url = Some(value.to_owned());
+                }
+            }
+        }
+    }
+
+    let mut builder = Client::builder();
+    if let Some(url) = base_url.as_deref() {
+        builder = builder.base_url(url);
+    }
+    let api = match builder.build() {
         Ok(api) => api,
         Err(error) => {
             eprintln!("live check cannot start: {error}");
@@ -103,13 +132,16 @@ async fn main() -> ExitCode {
     let leaderboard_id = boards
         .as_ref()
         .and_then(|boards| boards.iter().find_map(|board| board.id));
-    let league_id = boards.as_ref().and_then(|boards| {
+    // A league id is only valid for the leaderboard that returned it.
+    let league_pair = boards.as_ref().and_then(|boards| {
         boards.iter().find_map(|board| {
-            board
+            let board_id = board.id?;
+            let league_id = board
                 .leagues
                 .as_ref()?
                 .iter()
-                .find_map(|league| league.get("id").and_then(json_u64))
+                .find_map(|league| league.get("id").and_then(json_u64))?;
+            Some((board_id, league_id))
         })
     });
 
@@ -121,9 +153,29 @@ async fn main() -> ExitCode {
         Missing::Fail,
     )
     .await;
-    let location_id = locations
-        .as_ref()
-        .and_then(|page| page.items.iter().find_map(|location| location.id));
+    let location_id = locations.as_ref().and_then(|page| {
+        // Large countries have Path of Legend data; regions such as Europe do
+        // not. Prefer a few well-populated countries, then any country, then
+        // any location as a last resort.
+        const PREFERRED: &[&str] = &["BR", "US", "PT", "ES", "FR", "DE", "GB"];
+        PREFERRED
+            .iter()
+            .find_map(|code| {
+                page.items
+                    .iter()
+                    .find(|location| location.country_code.as_deref() == Some(*code))
+                    .and_then(|location| location.id)
+            })
+            .or_else(|| {
+                page.items
+                    .iter()
+                    .find(|location| {
+                        location.is_country == Some(true) && location.country_code.is_some()
+                    })
+                    .and_then(|location| location.id)
+            })
+            .or_else(|| page.items.iter().find_map(|location| location.id))
+    });
 
     let global = run(
         &mut rows,
@@ -393,6 +445,17 @@ async fn main() -> ExitCode {
 
     let season_id = seasons_v2
         .as_ref()
+        .and_then(|seasons| seasons.iter().rev().find_map(|season| season.id.clone()))
+        .or_else(|| {
+            seasons
+                .as_ref()
+                .and_then(|seasons| seasons.iter().rev().find_map(|season| season.id.clone()))
+        });
+
+    // The legacy league-season ranking endpoint only has data for historical
+    // seasons; recent seasons answer 404. Use the oldest season for that check.
+    let legacy_season_id = seasons_v2
+        .as_ref()
         .and_then(|seasons| seasons.iter().find_map(|season| season.id.clone()))
         .or_else(|| {
             seasons
@@ -412,16 +475,6 @@ async fn main() -> ExitCode {
 
         run(
             &mut rows,
-            "locations.league_season_rankings",
-            api.locations()
-                .league_season_rankings(id, Paging::new().limit(10)),
-            |page| format!("{} entries", page.len()),
-            Missing::Fail,
-        )
-        .await;
-
-        run(
-            &mut rows,
             "locations.path_of_legend_season_rankings",
             api.locations()
                 .path_of_legend_season_rankings(id, Paging::new().limit(10)),
@@ -433,11 +486,28 @@ async fn main() -> ExitCode {
         let reason = "no season id discovered";
         for name in [
             "locations.league_season",
-            "locations.league_season_rankings",
             "locations.path_of_legend_season_rankings",
         ] {
             skip(&mut rows, name, reason);
         }
+    }
+
+    if let Some(id) = legacy_season_id.as_deref() {
+        run(
+            &mut rows,
+            "locations.league_season_rankings",
+            api.locations()
+                .league_season_rankings(id, Paging::new().limit(10)),
+            |page| format!("{} entries (legacy season {id})", page.len()),
+            Missing::Ok("this historical season has no rankings"),
+        )
+        .await;
+    } else {
+        skip(
+            &mut rows,
+            "locations.league_season_rankings",
+            "no historical season id discovered",
+        );
     }
 
     if let Some(tag) = global_tag.as_deref() {
@@ -475,7 +545,7 @@ async fn main() -> ExitCode {
         );
     }
 
-    if let (Some(board_id), Some(league_id)) = (leaderboard_id, league_id) {
+    if let Some((board_id, league_id)) = league_pair {
         run(
             &mut rows,
             "leaderboards.league",
@@ -552,6 +622,7 @@ async fn main() -> ExitCode {
             })
             .collect::<Vec<_>>();
         let summary = json!({
+            "target": base_url.as_deref().unwrap_or("https://api.clashroyale.com/v1"),
             "checks": rows.len(),
             "ok": ok,
             "expected": expected,
@@ -564,7 +635,13 @@ async fn main() -> ExitCode {
                 .unwrap_or_else(|_| "{\"error\":\"could not serialize results\"}".to_owned())
         );
     } else {
-        println!("Clash Royale live check (token loaded from the environment)\n");
+        println!("Clash Royale live check (token loaded from the environment)");
+        println!(
+            "target: {}\n",
+            base_url
+                .as_deref()
+                .unwrap_or("https://api.clashroyale.com/v1")
+        );
         println!("{:<8} {:<42} {:>7}  detail", "status", "check", "time");
         for row in &rows {
             println!(
