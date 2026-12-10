@@ -1,0 +1,16 @@
+# Release automation configuration.
+#
+# release-plz runs on every push to main. It opens a release PR with the next
+# version and changelog; merging that PR publishes to crates.io and creates the
+# tag and GitHub release. See CONTRIBUTING.md for the workflow.
+
+[workspace]
+# Only release when the release PR is merged, not on every commit to main.
+# This is the recommended setting when the repository uses squash merges.
+release_always = false
+
+# Open a release PR only when a user-visible change landed. Docs, CI and
+# dependency-only commits are still recorded but do not bump the version.
+release_commits = "^(feat|fix|perf|refactor)(\\(.+\\))?!?:"
+
+pr_labels = ["release"]

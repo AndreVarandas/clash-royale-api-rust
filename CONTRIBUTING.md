@@ -64,16 +64,46 @@ cargo run --example live_check
 
 ## Commits and pull requests
 
-- One logical change per commit; a short imperative subject line.
-- Describe the user-visible effect and the tests you ran.
-- For a security fix, follow [`SECURITY.md`](SECURITY.md) instead of opening a
-  public pull request with exploit details.
+This repository uses [Conventional Commits](https://www.conventionalcommits.org/).
+Because merges are squashed, the PR title becomes the commit message, so it must
+follow the same format:
 
-## Release checklist
+- `feat: ...` for a new capability;
+- `fix: ...` for a bug fix;
+- `docs: ...`, `style: ...`, `refactor: ...`, `perf: ...`, `test: ...`,
+  `build: ...`, `ci: ...`, `chore: ...`, `revert: ...` for everything else;
+- `feat!: ...` or a `BREAKING CHANGE:` footer for a breaking change.
 
-1. Update `CHANGELOG.md` and the version in `Cargo.toml`.
-2. Run the full local checks above.
-3. `cargo package --list` and `cargo publish --dry-run`.
-4. Add the crates.io token as the `CARGO_REGISTRY_TOKEN` repository secret.
-5. Tag `vX.Y.Z` and push the tag; the `Release` workflow publishes to crates.io
-   and creates the GitHub release. docs.rs builds with all features.
+Keep the subject imperative and lower-case. `release-plz` uses these messages to
+choose the next version and to write `CHANGELOG.md`.
+
+For a security fix, follow [`SECURITY.md`](SECURITY.md) instead of opening a
+public pull request with exploit details.
+
+## Releases
+
+Releases are automated with [release-plz](https://release-plz.dev):
+
+1. Merge changes to `main` using a Conventional Commit PR title.
+2. `release-plz` opens a `chore: release vX.Y.Z` PR with the version bump and
+   changelog.
+3. Review and merge that PR. `release-plz` publishes to crates.io, creates the
+   `vX.Y.Z` tag and the GitHub release; docs.rs builds automatically.
+
+Do not bump the version or edit `CHANGELOG.md` by hand. The workflow needs two
+repository secrets:
+
+- `CARGO_REGISTRY_TOKEN` — crates.io token with `publish-new` and
+  `publish-update`;
+- `RELEASE_PLZ_TOKEN` — fine-grained PAT with `Contents: Read and write` and
+  `Pull requests: Read and write`. It lets the release PR trigger CI.
+
+If you need to publish manually, bump the version, update the changelog, run the
+local checks, then publish and tag:
+
+```bash
+cargo publish
+git tag vX.Y.Z
+git push origin vX.Y.Z
+gh release create vX.Y.Z --generate-notes --title vX.Y.Z
+```

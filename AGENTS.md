@@ -153,6 +153,13 @@ No real token or network access is needed. See `tests/client.rs` (auth,
 retries, pagination, error mapping, path validation) and `tests/cli.rs`
 (end-to-end binary tests).
 
+## Releases
+
+- Use Conventional Commits for commit and PR titles (`feat:`, `fix:`, `docs:`...).
+- Do not bump the version or edit `CHANGELOG.md` by hand: `release-plz` opens a
+  release PR, and merging it publishes to crates.io and creates the tag/release.
+- `release_always = false` means only a merged release PR publishes.
+
 ## Do not
 
 - Do not hand-roll `%23` encoding; `Tag` and every resource method do it.
