@@ -27,6 +27,21 @@ cargo run --features cli --bin clash-royale -- catalog --json
 cargo run --features cli --bin clash-royale -- doctor
 ```
 
+## Live smoke test
+
+`examples/live_check.rs` exercises every operation in the catalog against the
+real API. It discovers tags and ids at runtime, checks that the typed models
+decode, and distinguishes missing data from real failures:
+
+```bash
+export CLASH_ROYALE_API_TOKEN="your-token"
+cargo run --example live_check
+cargo run --example live_check -- --json
+```
+
+The token is never printed. Retired endpoints and resource-specific `404`s are
+reported as `expected`; anything else fails and makes the command exit non-zero.
+
 ## What a good change looks like
 
 - Public items have rustdoc, including `# Errors` where the function returns a
