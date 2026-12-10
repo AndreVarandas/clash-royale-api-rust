@@ -10,10 +10,10 @@
 
 Please **do not open a public issue** for a security problem.
 
-Use the repository's **Security → Report a vulnerability** flow (GitHub private
-security advisories). If that is unavailable, open a minimal public issue asking
-for a private contact channel and do not include exploit details, tokens, or
-personal data.
+Use the repository's **Security → Report a vulnerability** flow if private
+vulnerability reporting is enabled. Otherwise, open a minimal public issue
+asking for a private contact channel and do not include exploit details,
+tokens, or personal data.
 
 Include:
 
@@ -81,5 +81,6 @@ capability, not convenience.
 
 ## Disclosure
 
-Once a fix is available, we publish a GitHub security advisory and a patched
-release. If you believe a release is affected, upgrade to the latest 0.1.x.
+Once a fix is available, we publish a patched release and, when the repository
+is public, a GitHub security advisory. If you believe a release is affected,
+upgrade to the latest 0.1.x.
