@@ -192,6 +192,9 @@ impl ClientBuilder {
     }
 
     /// Override the API root, for a proxy or a test server.
+    ///
+    /// The URL must use HTTPS. Plain HTTP is accepted only for loopback test
+    /// servers, and URLs containing credentials are rejected.
     #[must_use]
     pub fn base_url(mut self, base_url: impl Into<String>) -> Self {
         self.base_url = base_url.into();
@@ -242,7 +245,7 @@ impl ClientBuilder {
     ///
     /// Returns [`Error::MissingToken`] when no token is set and no token
     /// environment variable is present. Returns [`Error::Config`] for an
-    /// invalid base URL.
+    /// invalid, insecure, or credentialed base URL.
     pub fn build(self) -> Result<Client> {
         // A caller-provided HTTP client stays theirs: do not inject an
         // environment token that its owner did not ask for.

@@ -301,6 +301,10 @@ fn main() -> Result<(), clash_royale_api::Error> {
 Bring your own `reqwest::Client` with `.http_client(client)`; its settings win
 and the token becomes optional, which is useful behind an authenticating proxy.
 
+The base URL must use HTTPS. Plain HTTP is accepted only for loopback test
+servers, and URLs containing credentials are rejected — pass the token through
+`.token(...)` or the environment instead.
+
 ## Models
 
 All response models live in `clash_royale_api::models` and are re-exported at the
