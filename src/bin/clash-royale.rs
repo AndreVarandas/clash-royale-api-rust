@@ -189,7 +189,7 @@ enum Command {
     /// List global tournaments anyone can join.
     GlobalTournaments,
 
-    /// Call any endpoint directly, for operation not wrapped by the CLI.
+    /// Call any endpoint directly, for operations not wrapped by the CLI.
     Raw {
         /// Path relative to the API root, e.g. /players/%232PP.
         #[arg(value_name = "PATH")]
@@ -466,7 +466,7 @@ async fn run(cli: &Cli) -> Result<Output> {
                 json!({
                     "status": "ok",
                     "message": "token accepted and this IP is allowed",
-                    "cards": cards.len(),
+                    "cards": cards.len_all(),
                 }),
                 &[],
             ))
