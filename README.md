@@ -377,6 +377,8 @@ Output rules:
 - **Errors are JSON too** (`{"error": {...}}`) on stderr, so agents can parse
   them.
 - No prompts, no colour, and the token comes only from the environment.
+- `--base-url` must use HTTPS; plain HTTP is accepted only for loopback test
+  servers, matching the library.
 
 ## Examples
 

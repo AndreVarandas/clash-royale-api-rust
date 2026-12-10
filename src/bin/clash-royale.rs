@@ -56,7 +56,7 @@ struct Cli {
     #[arg(long, global = true, conflicts_with_all = ["json", "jsonl"])]
     table: bool,
 
-    /// Override the API base URL (for a proxy or a test server).
+    /// Override the API base URL (HTTPS; HTTP only for loopback test servers).
     #[arg(long, global = true, value_name = "URL")]
     base_url: Option<String>,
 
